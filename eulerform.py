@@ -464,6 +464,7 @@ def input_cplx(prompt):
     print("  1 rectangular (a + b" + I_UNIT + ")")
     print("  2 polar (r, theta)")
     print("  3 exponential r*e^(i*theta)")
+    print("  q back")
     c = get_choice("  choice: ", 1, 3, False)
     if c == 1:
         re = get_num("  real part a: ", False)
@@ -497,7 +498,7 @@ def menu_convert():
 def menu_arithmetic():
     z1 = input_cplx("First number:")
     z2 = input_cplx("Second number:")
-    print("operation:  1 +    2 -    3 *    4 /")
+    print("operation:  1 +    2 -    3 *    4 /    q back")
     op = get_choice("  choice: ", 1, 4, False)
     if op == 1:
         r = z1 + z2
@@ -516,6 +517,7 @@ def menu_powers():
     z = input_cplx("Enter a number:")
     print("  1 raise to power z^n (De Moivre)")
     print("  2 find the n-th roots")
+    print("  q back")
     c = get_choice("  choice: ", 1, 2, False)
     if c == 1:
         n = get_num("  exponent n: ", False)
