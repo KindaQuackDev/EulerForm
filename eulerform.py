@@ -6,11 +6,13 @@
 #     exponential forms (both directions)
 #   * Full complex algebra: + - * / , powers (De Moivre), n-th roots,
 #     conjugate, modulus and argument
-#   * Exact symbolic output on the CAS: when EXACT mode is on and the
-#     result has exact integer parts, the modulus and argument are
-#     computed by the device CAS engine (sqrt(13), pi/4, ...) instead
-#     of being snapped. Entering polar form with a fraction of pi
-#     yields exact radicals (e.g. r=2, theta=pi/3 -> 1 + sqrt(3) i).
+#   * Exact symbolic output: when the real and imaginary parts are
+#     integers, the modulus is an exact radical (sqrt(13), 2 sqrt(2))
+#     and the argument a fraction of pi or an atan(b/a) expression.
+#     This is computed in Python, so it works on a PC too.
+#   * With EXACT mode on, the device CAS engine is used for polar
+#     input with an integer modulus and a fraction of pi, to get exact
+#     radicals that snapping cannot find (e.g. theta = pi/12).
 #   * Falls back to clean decimals / snapping when no CAS is present
 #     (e.g. on a desktop) or when values are not exact.
 #   * Angle mode (radians-fractions-of-pi or degrees) toggled at run
@@ -40,7 +42,7 @@ def _close(a, b):
 
 
 try:
-    from ti_system import writeST, readST, recall_value
+    from ti_system import writeST, readST
     HAS_TI = True
 except ImportError:
     HAS_TI = False
@@ -58,6 +60,11 @@ else:
     SYMPI = "\u03C0"     # pi sign
     DOT = "\u00B7"       # multiplication dot
     I_UNIT = "i"         # imaginary unit as shown to the user
+
+# Token for pi inside CAS expressions. This is CAS syntax, not display,
+# so it stays the real pi character even when SYMPI is ASCII "pi"
+# (to the TI-Nspire CAS, "pi" is just an undefined variable name).
+CAS_PI = "π"
 
 ANGLE_MODE = "RAD"   # "RAD" = radians (fractions of pi), "DEG" = degrees
 EXACT_MODE = HAS_TI  # CAS-exact display: on by default only on the device
@@ -85,7 +92,14 @@ def _try_cas(expr):
     s = s.replace("$%$", "/")
     if s == "" or len(s) > 40:
         return None
-    return s
+    # An answer that still contains a function call or an error was not
+    # simplified to an exact value: let the numeric path handle it.
+    low = s.lower()
+    for bad in ("cos", "sin", "tan", "undef", "error", "pi"):
+        if bad in low:
+            return None
+    # Use the same symbols as the rest of the display.
+    return s.replace("√", SQRT).replace("π", SYMPI)
 
 
 def _is_plain_number(s):
@@ -107,22 +121,32 @@ def _cas_number(v):
     return repr(x)
 
 
-def cas_modulus(re, im):
-    """Exact |re + i*im| via CAS when both parts are integers."""
-    if not (is_integer(float(re)) and is_integer(float(im))):
-        return None
-    return _try_cas("sqrt(" + str(int(re)) + "^2+" + str(int(im)) + "^2)")
+EXACT_MOD_LIMIT = 10 ** 8  # bigger a^2+b^2 would factor slowly on device
 
 
-def cas_angle(re, im):
-    """Exact arg(re + i*im) via CAS, but only when it is a nice pi
-    multiple (otherwise None so the numeric angle is shown)."""
-    if not (is_integer(float(re)) and is_integer(float(im))):
+def exact_modulus(re, im):
+    """Exact |re + i*im| as "k", "sqrtn" or "ksqrtn" when both parts are
+    integers (pure Python, no CAS needed), else None. For example
+    |4+5i| -> sqrt41, |2+2i| -> 2sqrt2, |6+8i| -> 10."""
+    if not (is_integer(re) and is_integer(im)):
         return None
-    s = _try_cas("atan2(" + str(int(im)) + "," + str(int(re)) + ")")
-    if s and SYMPI in s:
-        return s
-    return None
+    n = int(round(re)) ** 2 + int(round(im)) ** 2
+    if n > EXACT_MOD_LIMIT:
+        return None
+    if n == 0:
+        return "0"
+    k = 1
+    p = 2
+    while p * p <= n:
+        while n % (p * p) == 0:
+            n //= p * p
+            k *= p
+        p += 1
+    if n == 1:
+        return str(k)
+    if k == 1:
+        return SQRT + str(n)
+    return str(k) + SQRT + str(n)
 
 
 class Quit(Exception):
@@ -358,21 +382,18 @@ def symbolic_angle(re, im, th):
 
 
 def fmt_mod(z):
-    """Modulus string: CAS-exact when possible, else snapped."""
-    if EXACT_MODE:
-        m = cas_modulus(z.re, z.im)
-        if m:
-            return m
+    """Modulus string: an exact radical for integer parts, else snapped."""
+    m = exact_modulus(z.re, z.im)
+    if m is not None:
+        return m
     return snap_value(z.mod())
 
 
 def fmt_ang(z):
-    """Argument string: CAS exact when possible, else a symbolic
-    fraction of pi / atan expression, else a numeric label."""
-    if EXACT_MODE and ANGLE_MODE == "RAD":
-        a = cas_angle(z.re, z.im)
-        if a:
-            return a
+    """Argument string: a fraction of pi or an atan expression when
+    possible, else a numeric value. For integer parts this is always
+    exact: arg(a + bi) is a rational multiple of pi only when it is a
+    multiple of pi/4, and _pi_fraction finds all of those."""
     if ANGLE_MODE == "DEG":
         return fmt_angle_deg(z.arg())
     return symbolic_angle(z.re, z.im, z.arg())
@@ -476,7 +497,7 @@ def get_theta(prompt, allow_quit=False):
     pi-fraction string (or None if the angle was a plain decimal)."""
     if ANGLE_MODE == "DEG":
         d = get_num(prompt + " (degrees): ", allow_quit)
-        return d * math.pi / 180.0, (SYMPI + "*" + _cas_number(d) + "/180")
+        return d * math.pi / 180.0, (CAS_PI + "*" + _cas_number(d) + "/180")
     print(prompt + ": fraction of pi (e.g. 1/4 = pi/4) or decimal radians")
     while True:
         s = input("  theta: ").strip()
@@ -491,7 +512,7 @@ def get_theta(prompt, allow_quit=False):
                     n = float(parts[0])
                     d = float(parts[1])
                     return (n / d) * math.pi, (
-                        SYMPI + "*" + _cas_number(n) + "/" + _cas_number(d))
+                        CAS_PI + "*" + _cas_number(n) + "/" + _cas_number(d))
             else:
                 return float(s), None
         except Exception:
@@ -512,9 +533,16 @@ def input_cplx(prompt):
         return Cplx(re, im)
     r = get_num("  modulus r: ", False)
     th, thx = get_theta("  argument", False)
+    return polar_to_cplx(r, th, thx)
+
+
+def polar_to_cplx(r, th, thx=None):
+    """r * e^(i*th) as a Cplx. When exact mode is on, r is an integer
+    and thx is a CAS pi-fraction for th, ask the CAS for exact parts
+    (used only when they are symbolic, e.g. radicals)."""
     z = Cplx.from_polar(r, th)
-    if thx is not None and is_integer(float(r)) and EXACT_MODE:
-        r_s = str(int(r))
+    if thx is not None and is_integer(r) and EXACT_MODE:
+        r_s = str(int(round(r)))
         re = _try_cas("cos(" + thx + ")*" + r_s)
         im = _try_cas("sin(" + thx + ")*" + r_s)
         if re and not _is_plain_number(re):

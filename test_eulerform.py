@@ -131,8 +131,19 @@ cc.HAS_TI = False
 cc.EXACT_MODE = True  # simulate a CAS wanting exact, but no bridge present
 
 check(cc._try_cas("sqrt(1+1)") is None, "no-CAS _try_cas is None")
-check(cc.cas_modulus(1, 1) is None, "no-CAS cas_modulus is None")
-check(cc.cas_angle(1, 1) is None, "no-CAS cas_angle is None")
+check(cc.polar_to_cplx(2, math.pi / 3, "x")._rexs is None,
+      "no-CAS polar has no exact strings")
+
+# --- exact modulus for integer parts (pure Python, no CAS)
+check(cc.exact_modulus(4, 5) == "\u221A41", "|4+5i| = sqrt41")
+check(cc.exact_modulus(2, 2) == "2\u221A2", "|2+2i| = 2sqrt2")
+check(cc.exact_modulus(6, 8) == "10", "|6+8i| = 10")
+check(cc.exact_modulus(-3, 0) == "3", "|-3| = 3")
+check(cc.exact_modulus(0, 0) == "0", "|0| = 0")
+check(cc.exact_modulus(2.9999999999, 0) == "3", "near-integer rounds")
+check(cc.exact_modulus(1.5, 2) is None, "non-integer -> None")
+check(cc.exact_modulus(100000, 100000) is None, "too large -> None")
+check(cc.fmt_mod(cc.Cplx(4, 5)) == "\u221A41", "fmt_mod sqrt41")
 
 z = cc.Cplx(3, 4)
 check(cc.fmt_mod(z) == "5", "fmt_mod fallback (|3+4i| = 5)")
@@ -165,36 +176,54 @@ check(cc._is_plain_number("\u221A2") is False, "radical not plain")
 check(cc._is_plain_number("1/2") is False, "fraction not plain")
 check(cc._is_plain_number(None) is True, "None treated plain")
 
-# --- simulated CAS: monkeypatch the bridge and verify exact rendering
+# --- simulated CAS bridge: fake writeST/readST to test _try_cas itself
 cc.HAS_TI = True
 cc.EXACT_MODE = True
-calls = []
+written = []
+answer = [None]
 
 
-def fake_cas(expr):
-    calls.append(expr)
-    if "atan2" in expr:
-        return "\u03C0/4"
-    if expr.startswith("sqrt"):
-        return "\u221A(2)"
-    if "cos" in expr:
-        return "\u221A2/2"
-    if "sin" in expr:
-        return "\u221A2/2"
-    return None
+def fake_write(name, expr):
+    written.append(expr)
 
 
-cc._try_cas = fake_cas
+def fake_read(name):
+    return answer[0]
 
-z = cc.Cplx(1, 1)
-check(cc.fmt_mod(z) == "\u221A(2)", "sim CAS modulus")
-check(cc.fmt_ang(z) == "\u03C0/4", "sim CAS angle")
-check(cc.fmt_trig(z).count("1/2") >= 0, "sim CAS trig no crash")
-check(len(calls) >= 2, "sim CAS was called")
+
+cc.writeST = fake_write
+cc.readST = fake_read
+
+answer[0] = '"1$%$2"'
+check(cc._try_cas("cos(x)") == "1/2", "CAS quotes and $%$ handled")
+check(written[-1] == "string(cos(x))", "CAS expression wrapped")
+answer[0] = '"cos(\u03C0/7)"'
+check(cc._try_cas("cos(x)") is None, "unsimplified CAS answer rejected")
+answer[0] = '"pi/3"'
+check(cc._try_cas("cos(x)") is None, "'pi' as a variable rejected")
+answer[0] = '"\u221A(3)"'
+saved_sqrt = cc.SQRT
+cc.SQRT = "sqrt"
+check(cc._try_cas("x") == "sqrt(3)", "CAS sqrt symbol follows display")
+cc.SQRT = saved_sqrt
+
+# --- polar input uses the real pi token in CAS expressions
+answer[0] = '"(\u221A(6)+\u221A(2))$%$2"'
+z = cc.polar_to_cplx(2, math.pi / 12, cc.CAS_PI + "*1/12")
+check(written[-2] == "string(cos(\u03C0*1/12)*2)", "CAS cos uses real pi")
+check(written[-1] == "string(sin(\u03C0*1/12)*2)", "CAS sin uses real pi")
+check(z._rexs == "(\u221A(6)+\u221A(2))/2", "CAS exact real part kept")
+answer[0] = '"1"'
+z = cc.polar_to_cplx(2, math.pi / 3, cc.CAS_PI + "*1/3")
+check(z._rexs is None, "plain-number CAS answer not stored")
+n_calls = len(written)
+cc.polar_to_cplx(2.5, math.pi / 3, cc.CAS_PI + "*1/3")
+check(len(written) == n_calls, "non-integer r skips the CAS")
 
 # restore for a clean module state
+del cc.writeST
+del cc.readST
 cc.HAS_TI = saved_ti
 cc.EXACT_MODE = saved_exact
-calls[:] = []
 
 print("ALL TESTS PASSED")
