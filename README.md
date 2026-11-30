@@ -13,9 +13,8 @@ trig  5 · (cos(π - atan(4/3)) + i · sin(π - atan(4/3)))
 exp   5 · e^(i · (π - atan(4/3)))
 ```
 
-> **Status:** EulerForm is a personal project and a work in progress.
-> It is made by a novice, so expect rough edges. Bug reports and
-> suggestions are welcome.
+> **Note:** EulerForm is a personal project and a work in progress.
+> This project is very much unpolished. Bug reports and suggestions are welcome.
 
 ## Contents
 
