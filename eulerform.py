@@ -31,6 +31,14 @@ def is_integer(x):
     return abs(x - round(x)) < 1e-9
 
 
+def _close(a, b):
+    """True when a is equal to b up to floating-point noise.
+    The tolerance is relative for large values and absolute (1e-9) for
+    small ones, so typed decimals such as 1.41421 are NOT treated as
+    equal to sqrt(2), but computed values such as cos(pi/4) are."""
+    return abs(a - b) <= 1e-9 * max(1.0, abs(b))
+
+
 try:
     from ti_system import writeST, readST, recall_value
     HAS_TI = True
@@ -132,8 +140,9 @@ class Cplx:
     Optional _rexs/_imxs hold exact (CAS) strings for display."""
 
     def __init__(self, re, im):
-        self.re = float(re)
-        self.im = float(im)
+        # "+ 0.0" turns -0.0 into 0.0, so arg(-1 - 0i) is pi, not -pi
+        self.re = float(re) + 0.0
+        self.im = float(im) + 0.0
         self._rexs = None
         self._imxs = None
 
@@ -145,7 +154,12 @@ class Cplx:
         return math.hypot(self.re, self.im)
 
     def arg(self):
-        return math.atan2(self.im, self.re)
+        """Principal argument in (-pi, pi]. A negative real number with
+        a tiny rounding-noise imaginary part gets pi, not -pi."""
+        im = self.im
+        if abs(im) <= 1e-12 * abs(self.re):
+            im = 0.0
+        return math.atan2(im, self.re)
 
     def conjugate(self):
         return Cplx(self.re, -self.im)
@@ -202,9 +216,12 @@ def _gcd(a, b):
 
 
 def fmt_num(x):
-    """Plain decimal string, cleaned of trailing noise."""
-    if abs(x) < 1e-9:
+    """Plain decimal string, cleaned of trailing noise. Very small and
+    very large values use scientific notation instead of becoming 0."""
+    if abs(x) < 1e-12:
         return "0"
+    if abs(x) < 1e-4 or abs(x) >= 1e12:
+        return "%.6g" % x
     r = round(x, 6)
     if abs(r - round(r)) < 1e-9:
         return str(int(round(r)))
@@ -241,7 +258,7 @@ def _frac_label(k, d):
 def snap_value(v):
     """Return an exact-looking string if v is close to a simple fraction
     or radical, otherwise a decimal. Used for moduli and trig parts."""
-    if abs(v) < 1e-9:
+    if abs(v) < 1e-12:
         return "0"
     sign = ""
     a = v
@@ -249,53 +266,56 @@ def snap_value(v):
         sign = "-"
         a = -v
     for d in range(1, 13):
-        for k in range(0, 41):
-            c = k / float(d)
-            if abs(a - c) < 1e-5:
-                label = _frac_label(k, d)
-                if label == "0":
-                    return "0"
-                return sign + label
+        for k in range(1, 41):
+            if _close(a, k / float(d)):
+                return sign + _frac_label(k, d)
     for n in RADICALS:
         sn = math.sqrt(n)
         for d in range(1, 4):
             for k in range(1, 8):
                 c = k * sn / float(d)
-                if abs(a - c) < 1e-5:
+                if _close(a, c):
                     return sign + _rad_label(k, n, d)
     return fmt_num(v)
 
 
-def fmt_angle(theta):
-    """Render an angle in radians as a fraction of pi when possible."""
+def _pi_fraction(theta):
+    """theta as a fraction of pi ("pi/4", "-2pi/3", ...), or None when
+    theta is not a simple multiple of pi."""
     ratio = theta / math.pi
     for d in range(1, 13):
         k = int(round(ratio * d))
-        if abs(ratio - k / float(d)) < 1e-5:
+        if _close(ratio, k / float(d)):
             g = _gcd(k, d)
             num = k // g
             den = d // g
             if num == 0:
                 return "0"
-            if den == 1:
-                if num == 1:
-                    return SYMPI
-                if num == -1:
-                    return "-" + SYMPI
-                return str(num) + SYMPI
-            if abs(num) == 1:
-                if num == 1:
-                    return SYMPI + "/" + str(den)
-                return "-" + SYMPI + "/" + str(den)
-            return str(num) + SYMPI + "/" + str(den)
-    return fmt_num(theta) + " rad"
+            if num == 1:
+                s = SYMPI
+            elif num == -1:
+                s = "-" + SYMPI
+            else:
+                s = str(num) + SYMPI
+            if den != 1:
+                s += "/" + str(den)
+            return s
+    return None
+
+
+def fmt_angle(theta):
+    """Render an angle in radians as a fraction of pi when possible,
+    else as a decimal number of radians."""
+    s = _pi_fraction(theta)
+    if s is not None:
+        return s
+    return fmt_num(theta)
 
 
 def fmt_angle_deg(theta):
     deg = theta * 180.0 / math.pi
-    r = round(deg, 6)
-    if abs(r - round(r)) < 1e-5:
-        return str(int(round(r))) + " deg"
+    if _close(deg, round(deg)):
+        return str(int(round(deg))) + " deg"
     return fmt_num(deg) + " deg"
 
 
@@ -329,14 +349,12 @@ def symbolic_angle(re, im, th):
     """Exact angle string: a fraction of pi when the angle is a nice
     multiple of pi; otherwise a symbolic atan(b/a) when the real and
     imaginary parts are integers; otherwise a decimal label."""
-    frac = fmt_angle(th)
-    if not frac.endswith(" rad"):
+    frac = _pi_fraction(th)
+    if frac is not None:
         return frac
-    if abs(re - round(re)) < 1e-9 and abs(im - round(im)) < 1e-9:
-        a = _atan_symbolic(re, im)
-        if a:
-            return a
-    return frac
+    if is_integer(re) and is_integer(im):
+        return _atan_symbolic(re, im)
+    return fmt_num(th)
 
 
 def fmt_mod(z):
@@ -360,30 +378,52 @@ def fmt_ang(z):
     return symbolic_angle(z.re, z.im, z.arg())
 
 
+def _imag_term(coef):
+    """Attach the imaginary unit to a non-negative coefficient string:
+    "1" -> "i", "2" -> "2i", "sqrt3/2" -> "(sqrt3/2)i" (never the
+    ambiguous "sqrt3/2i")."""
+    if coef == "1":
+        return I_UNIT
+    if _is_plain_number(coef):
+        return coef + I_UNIT
+    return "(" + coef + ")" + I_UNIT
+
+
 def fmt_rect(z):
-    re_s = z._rexs if z._rexs is not None else snap_value(z.re)
-    im_s = z._imxs if z._imxs is not None else snap_value(z.im)
+    # Drop rounding noise that is tiny compared with the other part,
+    # e.g. 1.2e-16 + 2i -> 2i, without hiding genuinely small values.
+    scale = max(abs(z.re), abs(z.im))
+    re = z.re if abs(z.re) > 1e-12 * scale else 0.0
+    im = z.im if abs(z.im) > 1e-12 * scale else 0.0
+    re_s = z._rexs if z._rexs is not None else snap_value(re)
+    im_s = z._imxs if z._imxs is not None else snap_value(im)
     if im_s == "0":
         return re_s
+    neg = im_s.startswith("-")
+    term = _imag_term(im_s[1:] if neg else im_s)
     if re_s == "0":
-        if im_s.startswith("-"):
-            return "-" + im_s[1:] + I_UNIT
-        return im_s + I_UNIT
-    if im_s.startswith("-"):
-        return re_s + " - " + im_s[1:] + I_UNIT
-    return re_s + " + " + im_s + I_UNIT
+        return ("-" if neg else "") + term
+    return re_s + (" - " if neg else " + ") + term
+
+
+def _angle_group(th):
+    """Parenthesize a compound angle such as "pi - atan(4/3)" or a
+    negative one, so it binds correctly inside e^(i * ...)."""
+    if " " in th or th.startswith("-"):
+        return "(" + th + ")"
+    return th
 
 
 def fmt_trig(z):
     th = fmt_ang(z)
-    return (fmt_mod(z) + " " + DOT + " (cos " + th + " + "
-            + I_UNIT + " " + DOT + " sin " + th + ")")
+    return (fmt_mod(z) + " " + DOT + " (cos(" + th + ") + "
+            + I_UNIT + " " + DOT + " sin(" + th + "))")
 
 
 def fmt_exp(z):
     th = fmt_ang(z)
     return (fmt_mod(z) + " " + DOT + " e^(" + I_UNIT + " " + DOT
-            + " " + th + ")")
+            + " " + _angle_group(th) + ")")
 
 
 ANS = Cplx(0, 0)

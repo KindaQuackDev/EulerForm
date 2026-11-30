@@ -20,7 +20,7 @@ check(cc.fmt_rect(z) == "-1", "e^(i*pi) rect")
 
 # --- e^(i*pi/4) = sqrt(2)/2 + sqrt(2)/2 i
 z = cc.Cplx.from_polar(1, math.pi / 4)
-check(cc.fmt_rect(z) == "\u221A2/2 + \u221A2/2i", "pi/4 rect")
+check(cc.fmt_rect(z) == "\u221A2/2 + (\u221A2/2)i", "pi/4 rect")
 
 # --- angle rendering (radians as fractions of pi)
 check(cc.fmt_angle(0.0) == "0", "angle 0")
@@ -56,27 +56,27 @@ except ValueError:
 # --- powers (De Moivre)
 z = cc.Cplx(1, 1)  # sqrt(2) * e^(i*pi/4)
 check(cc.fmt_rect(z.power(2)) == "2i", "square of 1+i")
-check(cc.fmt_rect(z.power(-1)) == "1/2 - 1/2i", "inverse of 1+i")
+check(cc.fmt_rect(z.power(-1)) == "1/2 - (1/2)i", "inverse of 1+i")
 
 # --- roots of unity z^3 = 1
 rs = cc.Cplx(1, 0).roots(3)
 check(len(rs) == 3, "root count")
 check(cc.fmt_rect(rs[0]) == "1", "root 0")
-check(cc.fmt_rect(rs[1]) == "-1/2 + \u221A3/2i", "root 1")
-check(cc.fmt_rect(rs[2]) == "-1/2 - \u221A3/2i", "root 2")
+check(cc.fmt_rect(rs[1]) == "-1/2 + (\u221A3/2)i", "root 1")
+check(cc.fmt_rect(rs[2]) == "-1/2 - (\u221A3/2)i", "root 2")
 
 # --- modulus / argument / conjugate
 z = cc.Cplx(1, 1)
 check(cc.snap_value(z.mod()) == "\u221A2", "mod sqrt2")
 check(cc.fmt_angle(z.arg()) == "\u03C0/4", "arg pi/4")
-check(cc.fmt_rect(z.conjugate()) == "1 - 1i", "conj")
+check(cc.fmt_rect(z.conjugate()) == "1 - i", "conj")
 
 # --- trig / exp rendering (Euler forms)
 z = cc.Cplx.from_polar(2, math.pi / 3)
-check(cc.fmt_trig(z) == "2 \u00B7 (cos \u03C0/3 + i \u00B7 sin \u03C0/3)",
+check(cc.fmt_trig(z) == "2 \u00B7 (cos(\u03C0/3) + i \u00B7 sin(\u03C0/3))",
       "trig render")
 check(cc.fmt_exp(z) == "2 \u00B7 e^(i \u00B7 \u03C0/3)", "exp render")
-check(cc.fmt_rect(z) == "1 + \u221A3i", "polar to rect")
+check(cc.fmt_rect(z) == "1 + (\u221A3)i", "polar to rect")
 
 # --- radical / fraction snapping
 check(cc.snap_value(0.5) == "1/2", "snap 1/2")
@@ -86,6 +86,39 @@ check(cc.snap_value(math.sqrt(2) / 2) == "\u221A2/2", "snap sqrt2/2")
 check(cc.snap_value(2.0) == "2", "snap int")
 check(cc.snap_value(0.0) == "0", "snap zero")
 check(cc.snap_value(-0.0) == "0", "snap -0.0")
+
+# --- regressions: typed decimals must not snap to exact values
+check(cc.snap_value(1.41421) == "1.41421", "no snap 1.41421 -> sqrt2")
+check(cc.snap_value(0.70711) == "0.70711", "no snap 0.70711")
+check(cc.snap_value(0.33333) == "0.33333", "no snap 0.33333 -> 1/3")
+check(cc.fmt_angle(0.7854) == "0.7854", "no snap 0.7854 rad -> pi/4")
+check(cc.fmt_angle(3.1416) == "3.1416", "no snap 3.1416 rad -> pi")
+check(cc.snap_value(1.0 / 3.0) == "1/3", "computed 1/3 still snaps")
+
+# --- regressions: small values are not rounded to 0
+check(cc.fmt_num(5e-7) == "5e-07", "tiny value shown")
+check(cc.fmt_rect(cc.Cplx(1e-7, 1)) == "1e-07 + i", "tiny real part kept")
+check(cc.fmt_rect(cc.Cplx(1e-17, 2)) == "2i", "noise real part dropped")
+
+# --- regressions: unit coefficient and unambiguous radicals
+check(cc.fmt_rect(cc.Cplx(0, 1)) == "i", "rect i")
+check(cc.fmt_rect(cc.Cplx(0, -1)) == "-i", "rect -i")
+check(cc.fmt_rect(cc.Cplx(2, -3)) == "2 - 3i", "rect 2-3i")
+
+# --- regressions: principal argument is in (-pi, pi]
+check(cc.fmt_ang(cc.Cplx(-1, -0.0)) == "π", "arg(-1 - 0i) = pi")
+check(cc.fmt_ang(cc.Cplx(-1, 0).conjugate()) == "π", "arg conj(-1)")
+check(cc.fmt_ang(cc.Cplx.from_polar(1, math.pi).conjugate()) == "π",
+      "arg with rounding noise")
+
+# --- regressions: compound angles are parenthesized
+check(cc.fmt_exp(cc.Cplx(-3, 4)) ==
+      "5 · e^(i · (π - atan(4/3)))", "exp Q2 parens")
+check(cc.fmt_trig(cc.Cplx(-3, 4)) ==
+      "5 · (cos(π - atan(4/3)) + i · sin(π - atan(4/3)))",
+      "trig Q2 parens")
+check(cc.fmt_exp(cc.Cplx(1, -1)) ==
+      "√2 · e^(i · (-π/4))", "exp negative angle")
 
 # ==========================================================================
 #  CAS-exact layer: with HAS_TI False the CAS path must stay inert and
@@ -121,7 +154,7 @@ check(cc.fmt_exp(cc.Cplx(3, 4)) == "5 \u00B7 e^(i \u00B7 atan(4/3))",
 z = cc.Cplx(1, 1)
 z._rexs = "\u221A2"
 z._imxs = "\u221A2"
-check(cc.fmt_rect(z) == "\u221A2 + \u221A2i", "exact rect reuse")
+check(cc.fmt_rect(z) == "\u221A2 + (\u221A2)i", "exact rect reuse")
 
 # get_theta fraction parsing -> exact pi-fraction spec (no CAS needed)
 cc.EXACT_MODE = saved_exact
