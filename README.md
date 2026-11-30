@@ -1,87 +1,203 @@
 # EulerForm
 
-## NOTE
-This project is made by a novice, and is a work in progress. This program is by no means perfect or in a final state.
+A complex-number calculator for the **TI-Nspire CX II CAS** and for any PC
+with Python 3. EulerForm converts complex numbers between rectangular,
+trigonometric and exponential form, does complex arithmetic, and shows
+**exact** answers like `√41`, `π/3` and `atan(4/3)` instead of rounded
+decimals.
 
-## 1. Purpose
+```
+z = -3 + 4i
+|z| = 5   arg = π - atan(4/3)
+trig  5 · (cos(π - atan(4/3)) + i · sin(π - atan(4/3)))
+exp   5 · e^(i · (π - atan(4/3)))
+```
 
-EulerForm is a Python program that performs complex-number operations.
-Run the program on the TI-Nspire CX II CAS calculator (OS 6.x) or on a PC.
+> **Status:** EulerForm is a personal project and a work in progress.
+> It is made by a novice, so expect rough edges. Bug reports and
+> suggestions are welcome.
 
-The program uses Euler's formula to convert a complex number
-between three equal forms:
+## Contents
 
-1. Rectangular form: `a + b*i`.
-2. Trigonometric form: `r*(cos(θ) + i*sin(θ))`.
-3. Exponential form: `r*e^(iθ)`.
+1. [Features](#1-features)
+2. [Install on the calculator](#2-install-on-the-calculator)
+3. [Run on a PC](#3-run-on-a-pc)
+4. [How to use](#4-how-to-use)
+5. [Examples](#5-examples)
+6. [Exact output](#6-exact-output)
+7. [Troubleshooting](#7-troubleshooting)
+8. [Development](#8-development)
+9. [License](#9-license)
 
-EulerForm can also add, subtract, multiply, and divide complex numbers,
-compute powers and n-th roots, and show the modulus, argument, and
-conjugate of a complex number.
+## 1. Features
 
-## 2. Symbolic output
+- **Convert between the three forms** using Euler's formula:
+  - Rectangular: `a + bi`
+  - Trigonometric: `r · (cos(θ) + i · sin(θ))`
+  - Exponential: `r · e^(iθ)`
+- **Arithmetic:** add, subtract, multiply and divide two complex numbers.
+- **Powers and roots:** `zⁿ` by De Moivre's theorem, and all n-th roots.
+- **Modulus, argument and conjugate** of a number.
+- **Exact answers** for integer input: radicals, fractions of π and
+  `atan` expressions.
+- **Previous answer:** reuse the last result as the next input, to chain
+  calculations.
+- **Radians or degrees:** switch the angle mode at any time.
+- **Runs anywhere:** the same file works on the calculator and on a PC,
+  and needs no extra packages.
 
-The program shows exact values when it can. When the real part and the
-imaginary part are integers, the result is always exact.
+## 2. Install on the calculator
 
-Modulus examples:
+You need a TI-Nspire CX II (CAS recommended) with OS 6.x or later, which
+includes Python.
 
-- `|1+i|` shows `√2`.
-- `|2+2i|` shows `2√2`.
-- `|4+5i|` shows `√41`.
-- `|3+4i|` shows `5`.
+1. Connect the calculator to the computer with a USB cable.
+2. Open the TI-Nspire CX software on the computer.
+3. Under **Documents**, select **New > Add Python > New**.
+4. Name your program and select **Blank Program** as the type.
+5. Paste the contents of `eulerform.py`.
+6. Save the document.
+7. Transfer the document to the calculator.
 
-Arguments are shown in one of three forms:
+To start EulerForm, open the document on the calculator and run the
+program from the Python editor (**Run** in the menu, or **Ctrl+R**).
 
-1. A fraction of π. The argument of `1+i` shows as `π/4`.
-2. A symbolic inverse tangent. The argument of `3+4i` shows as `atan(4/3)`.
-3. A decimal value in radians. This form occurs when the real part or the
-   imaginary part is not an integer.
-
-Example. Convert `-3+4i` to exponential form. The program shows:
-
-- `5 · e^(i · (π - atan(4/3)))`
-
-It does not show a rounded decimal angle for integer input.
-
-Imaginary parts that are not plain numbers are put in parentheses, so
-`(√3/2)i` can not be misread as `√3/(2i)`.
-
-### Exact mode
-
-EulerForm has an exact mode. In this mode, the program calls the CAS engine
-of the calculator when you enter a number in polar form with an integer
-modulus and an angle that is a fraction of π. The CAS engine returns exact
-values that the program can not find by itself, for example for `π/12`.
-The menu item `6` toggles the exact mode.
-
-The exact mode is ON on the calculator by default. On a PC there is no CAS
-engine, so the exact mode has no effect. The exact modulus and the symbolic
-angles above are computed in Python, so they are shown on a PC too.
-
-## 3. Files
-
-This table lists the files of the project.
-
-| File | Purpose |
-|------|---------|
-| `eulerform.py` | The main program. |
-| `test_eulerform.py` | The tests, which run on a PC. |
-| `README.md` | This file. |
-
-## 4. Display characters
-
-On a PC, EulerForm shows these characters: `π`, `√`, `·`.
-
-On the calculator, or on a PC console that can not show these characters,
-the program automatically uses ASCII text instead: `pi`, `sqrt`, `*`.
-You do not need to change the code.
-
-## 5. To run the program on PC
+## 3. Run on a PC
 
 EulerForm needs Python 3 and no other packages.
 
-Run the tests. Use this command:
+```
+python eulerform.py
+```
+
+## 4. How to use
+
+The main menu has six items and a quit command:
+
+| Item | Function |
+|------|----------|
+| `1` | Convert a number between the three forms. |
+| `2` | Add, subtract, multiply or divide two numbers. |
+| `3` | Raise a number to a power, or find its n-th roots. |
+| `4` | Show the modulus, the argument and the conjugate. |
+| `5` | Switch the angle mode between radians (`RAD`) and degrees (`DEG`). |
+| `6` | Turn exact (CAS) mode on or off. |
+| `q` | Quit the program. |
+
+Type `q` at any prompt to go back to the main menu. Type `q` in the main
+menu to quit.
+
+### Entering a number
+
+EulerForm asks for the form of each number:
+
+| Choice | What to type |
+|--------|--------------|
+| `1` Rectangular | The number on one line: `3+4i`, `3 - 4i`, `-2i`, `i`, `5`, `1/2+3/4i` |
+| `2` Polar | The modulus `r`, then the angle `θ` |
+| `3` Exponential | Same as polar: `r`, then `θ` |
+| `4` Previous answer | Nothing. The last result is used. This choice appears after the first result. |
+
+### Entering an angle
+
+In `RAD` mode, any of these work:
+
+| You type | Read as |
+|----------|---------|
+| `pi/4` or `π/4` | π/4 |
+| `3pi/4`, `-pi/3`, `2pi`, `pi` | that multiple of π |
+| `1/4` | π/4 (a fraction means a fraction of π) |
+| `0.5` | 0.5 radians |
+
+In `DEG` mode, type the angle in degrees, for example `45`.
+
+## 5. Examples
+
+**Polar to rectangular:** r = `2`, θ = `pi/3`
+
+```
+z = 1 + (√3)i
+|z| = 2   arg = π/3
+trig  2 · (cos(π/3) + i · sin(π/3))
+exp   2 · e^(i · π/3)
+```
+
+**Multiplication:** `(3+4i) · (1-2i)`
+
+```
+z = 11 - 2i
+|z| = 5√5   arg = atan(-2/11)
+```
+
+**Cube roots of 1:**
+
+```
+3 roots:
+    1   | 1 · (cos(0) + i · sin(0))
+    -1/2 + (√3/2)i   | 1 · (cos(2π/3) + i · sin(2π/3))
+    -1/2 - (√3/2)i   | 1 · (cos(-2π/3) + i · sin(-2π/3))
+```
+
+## 6. Exact output
+
+EulerForm shows exact values whenever it can.
+
+**Modulus.** When the real part and the imaginary part are integers, the
+modulus is exact: `|3+4i| = 5`, `|1+i| = √2`, `|2+2i| = 2√2`,
+`|4+5i| = √41`.
+
+**Argument.** The argument is shown in one of three ways:
+
+1. As a fraction of π, when it is one: `arg(1+i) = π/4`.
+2. As an `atan` expression, when both parts are integers:
+   `arg(3+4i) = atan(4/3)`, `arg(-3+4i) = π - atan(4/3)`.
+3. Otherwise, as a decimal number of radians.
+
+**Other results.** Computed values are compared with simple fractions
+and radicals. If they are equal up to rounding error, the exact form is
+shown. For example, `cos(π/4)` shows as `√2/2`. A decimal that you type
+stays as you typed it: `1.41421` is not changed to `√2`. Very small or
+very large values use scientific notation, for example `5e-07`.
+
+**Imaginary parts** that are not plain numbers are put in parentheses,
+so `(√3/2)i` can not be misread as `√3/(2i)`.
+
+### Exact (CAS) mode
+
+On the calculator, exact mode uses the built-in CAS engine for polar input
+with an integer modulus and an angle that is a fraction of π. This gives
+exact values that EulerForm can not find by itself, for example for
+`π/12`. Exact mode is on by default on the calculator. Use menu item `6`
+to turn it off.
+
+A PC has no CAS, so exact mode has no effect there. Everything else in
+this section works on a PC too.
+
+### Display characters
+
+On a PC, EulerForm shows `π`, `√` and `·`. On the calculator, or on a PC
+console that can not show these characters, it uses `pi`, `sqrt` and `*`
+instead. This happens automatically.
+
+## 7. Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| The calculator shows `FATAL ERROR` when the program starts. | Make sure the whole of `eulerform.py` was pasted, and that the calculator runs OS 6.x or later. |
+| An answer shows a decimal where you expected an exact value. | Exact values need integer parts, or polar input with a fraction of π. On the calculator, check that exact mode is on (menu item `6`). |
+| `Enter a number like 3+4i` | Type the whole number on one line. Write the real part first and put `i` at the end of the imaginary part: `3+4i`, not `4i+3`. |
+| `Enter an angle like pi/4` | In `RAD` mode, use `pi/4`, `1/4` or a decimal. Write the number before `pi`: `3pi/4`. |
+| The PC shows `pi` and `sqrt` instead of `π` and `√`. | The console can not show Unicode. This is expected. The answers are the same. |
+
+## 8. Development
+
+| File | Purpose |
+|------|---------|
+| `eulerform.py` | The program. Keep it a single ASCII-only file, so it can be pasted into the calculator. |
+| `test_eulerform.py` | The tests. They run on a PC. |
+| `README.md` | This file. |
+
+Run the tests:
 
 ```
 python test_eulerform.py
@@ -89,80 +205,6 @@ python test_eulerform.py
 
 The tests pass when the last line shows `OK`.
 
-Run the program. Use this command:
+## 9. License
 
-```
-python eulerform.py
-```
-
-## 6. To load the program on the calculator
-
-### Method 1: Use the computer software
-
-1. Connect the calculator to the computer with a USB cable.
-2. Open the TI-Nspire CX software on the computer.
-3. Under "**Documents**," select **New > Add Python > New**.
-4. Name your program and select "**Blank Program**" as the type.
-5. Paste the contents of `eulerform.py`.
-6. Save the document.
-7. Transfer the document to the calculator.
-
-## 7. To use the program
-
-Start EulerForm. The program shows the main menu with six items
-and a quit command.
-
-| Item | Function |
-|------|----------|
-| `1` | Convert the forms of a number. |
-| `2` | Add, subtract, multiply, or divide two numbers. |
-| `3` | Compute a power or the n-th roots. |
-| `4` | Show the modulus, the argument, and the conjugate. |
-| `5` | Toggle the angle mode. |
-| `6` | Toggle the exact mode. |
-| `q` | Quit the program. |
-
-### To enter a number
-
-EulerForm will ask for the form of the number. Select one of these items:
-
-1. **Rectangular**. Type the number on one line, for example `3+4i`,
-   `3 - 4i`, `-2i`, `i`, `5`, or `1/2+3/4i`.
-2. **Polar**. Type the modulus `r`. Type the argument `θ`.
-3. **Exponential**. The program uses the same prompts as polar.
-4. **Previous answer**. Use the last result again. This item shows after
-   the program has shown a result, so you can chain calculations.
-
-Type `q` at a prompt to go back to the main menu. Type `q` in the main
-menu to quit the program.
-
-### To enter an angle
-
-The angle mode is `RAD` or `DEG`. The mode determines how you type the angle.
-
-In `RAD` mode:
-
-- Type a multiple of π with `pi` or `π`. For example, type `pi/4`,
-  `3pi/4`, `-pi/3`, or `2pi`.
-- Type a fraction. For example, type `1/4`. The program reads this as `π/4`.
-- Type a decimal value. The program reads this value as radians.
-
-In `DEG` mode:
-
-- Type the angle in degrees. For example, type `45`.
-
-## 8. Notes
-
-- The exact display of decimal results is a "snap". EulerForm compares a
-  computed value with a set of simple fractions and radicals. If the
-  values are equal up to rounding error, the simple value is shown.
-  Otherwise the program shows a clean decimal value. Very small and very
-  large values are shown in scientific notation, for example `5e-07`.
-- A decimal that you type, such as `1.41421`, is shown as you typed it.
-  It is not changed to `√2`.
-- Angles are shown as a fraction of π when the angle is a multiple
-  of π. EulerForm will show the angle as `atan(b/a)` when the parts are
-  integers, and shows a decimal value in other cases.
-- The CAS part of the program has not been fully tested on every
-  calculator OS version. If the CAS can not give an exact value, the
-  program shows the snapped or decimal value instead.
+EulerForm is released under the MIT License. See [LICENSE](LICENSE).
