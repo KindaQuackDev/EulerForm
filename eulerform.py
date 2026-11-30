@@ -460,7 +460,7 @@ def fmt_exp(z):
             + " " + _angle_group(th) + ")")
 
 
-ANS = Cplx(0, 0)
+ANS = None  # the last result shown, offered as an input choice
 
 
 def show(z):
@@ -473,16 +473,110 @@ def show(z):
 
 
 # ==========================================================================
+#  Parsers (pure functions, raise ValueError on bad input)
+# ==========================================================================
+
+def _parse_real(t):
+    """A decimal ("2.5", "-3") or a fraction ("1/2", "-3/4")."""
+    if "/" in t:
+        parts = t.split("/")
+        if len(parts) != 2:
+            raise ValueError("bad fraction")
+        den = float(parts[1])
+        if den == 0:
+            raise ValueError("division by zero")
+        return float(parts[0]) / den
+    return float(t)
+
+
+def parse_rect(s):
+    """Parse a rectangular number typed on one line: "3+4i", "3 - 4i",
+    "-2i", "i", "5", "1/2+3/4i", "3+4*i". "j" is accepted for "i"."""
+    t = s.replace(" ", "").replace("*", "").lower().replace("j", "i")
+    if t.startswith("(") and t.endswith(")"):
+        t = t[1:-1]
+    if t == "":
+        raise ValueError("empty input")
+    if not t.endswith("i"):
+        return Cplx(_parse_real(t), 0)
+    body = t[:-1]
+    # The imaginary part starts at the last + or - that is not the sign
+    # at the very start and not part of an exponent such as 1e-3.
+    split = -1
+    for k in range(len(body) - 1, 0, -1):
+        if body[k] in "+-" and body[k - 1] != "e":
+            split = k
+            break
+    if split < 0:
+        re_t, im_t = "", body
+    else:
+        re_t, im_t = body[:split], body[split:]
+    if im_t in ("", "+"):
+        im = 1.0
+    elif im_t == "-":
+        im = -1.0
+    else:
+        im = _parse_real(im_t)
+    re = _parse_real(re_t) if re_t else 0.0
+    return Cplx(re, im)
+
+
+def parse_angle(s):
+    """Parse a RAD-mode angle. Returns (radians, cas_spec) where cas_spec
+    is a CAS pi-fraction, or None for a plain decimal. Accepted:
+    "1/4" (read as pi/4), "pi/4", "-pi/3", "3pi/4", "3*pi/4", "2pi", "pi",
+    the pi character instead of "pi", and decimal radians ("0.5")."""
+    t = s.replace(" ", "").replace("*", "").replace(CAS_PI, "pi").lower()
+    if t == "":
+        raise ValueError("empty input")
+    if "pi" in t:
+        parts = t.split("pi")
+        if len(parts) != 2:
+            raise ValueError("bad angle")
+        head, tail = parts
+        if head in ("", "+"):
+            n = 1.0
+        elif head == "-":
+            n = -1.0
+        else:
+            n = float(head)
+        if tail == "":
+            d = 1.0
+        elif tail.startswith("/"):
+            d = float(tail[1:])
+        else:
+            raise ValueError("bad angle")
+    elif "/" in t:
+        parts = t.split("/")
+        if len(parts) != 2:
+            raise ValueError("bad fraction")
+        n = float(parts[0])
+        d = float(parts[1])
+    else:
+        return float(t), None
+    if d == 0:
+        raise ValueError("division by zero")
+    return (n / d) * math.pi, (CAS_PI + "*" + _cas_number(n) + "/"
+                               + _cas_number(d))
+
+
+# ==========================================================================
 #  Input helpers
 # ==========================================================================
 
+def _ask(prompt, allow_quit=False):
+    """Read one line. "q" raises Quit (main menu) or Return (submenus)."""
+    s = input(prompt).strip()
+    if s.lower() == "q":
+        if allow_quit:
+            raise Quit()
+        raise Return()
+    return s
+
+
 def get_num(prompt, allow_quit=False):
     while True:
-        s = input(prompt).strip()
-        if s.lower() == "q":
-            if allow_quit:
-                raise Quit()
-            raise Return()
+        s = _ask(prompt, allow_quit)
         try:
             return float(s)
         except Exception:
@@ -491,11 +585,7 @@ def get_num(prompt, allow_quit=False):
 
 def get_choice(prompt, lo, hi, allow_quit=False):
     while True:
-        s = input(prompt).strip()
-        if s.lower() == "q":
-            if allow_quit:
-                raise Quit()
-            raise Return()
+        s = _ask(prompt, allow_quit)
         try:
             v = int(s)
             if lo <= v <= hi:
@@ -506,31 +596,28 @@ def get_choice(prompt, lo, hi, allow_quit=False):
 
 
 def get_theta(prompt, allow_quit=False):
-    """Return (radians, exact_pi_frac) where exact_pi_frac is a TI-Basic
+    """Return (radians, exact_pi_frac) where exact_pi_frac is a CAS
     pi-fraction string (or None if the angle was a plain decimal)."""
     if ANGLE_MODE == "DEG":
         d = get_num(prompt + " (degrees): ", allow_quit)
         return d * math.pi / 180.0, (CAS_PI + "*" + _cas_number(d) + "/180")
-    print(prompt + ": fraction of pi (e.g. 1/4 = pi/4) or decimal radians")
+    print(prompt + ": pi/4, 3pi/4, 1/4 (= pi/4) or decimal radians")
     while True:
-        s = input("  theta: ").strip()
-        if s.lower() == "q":
-            if allow_quit:
-                raise Quit()
-            raise Return()
+        s = _ask("  theta: ", allow_quit)
         try:
-            if "/" in s:
-                parts = s.split("/")
-                if len(parts) == 2:
-                    n = float(parts[0])
-                    d = float(parts[1])
-                    return (n / d) * math.pi, (
-                        CAS_PI + "*" + _cas_number(n) + "/" + _cas_number(d))
-            else:
-                return float(s), None
+            return parse_angle(s)
         except Exception:
-            pass
-        print("Enter a valid number or fraction.")
+            print("Enter an angle like pi/4, 1/4 or 0.5.")
+
+
+def get_rect(prompt, allow_quit=False):
+    while True:
+        s = _ask(prompt, allow_quit)
+        try:
+            return parse_rect(s)
+        except Exception:
+            print("Enter a number like 3+4" + I_UNIT + ", -2" + I_UNIT
+                  + " or 1/2.")
 
 
 def input_cplx(prompt):
@@ -538,12 +625,16 @@ def input_cplx(prompt):
     print("  1 rectangular (a + b" + I_UNIT + ")")
     print("  2 polar (r, theta)")
     print("  3 exponential r*e^(i*theta)")
+    hi = 3
+    if ANS is not None:
+        print("  4 previous answer: " + fmt_rect(ANS))
+        hi = 4
     print("  q back")
-    c = get_choice("  choice: ", 1, 3, False)
+    c = get_choice("  choice: ", 1, hi, False)
     if c == 1:
-        re = get_num("  real part a: ", False)
-        im = get_num("  imaginary part b: ", False)
-        return Cplx(re, im)
+        return get_rect("  z (e.g. 3+4" + I_UNIT + "): ", False)
+    if c == 4:
+        return ANS
     r = get_num("  modulus r: ", False)
     th, thx = get_theta("  argument", False)
     return polar_to_cplx(r, th, thx)

@@ -126,9 +126,12 @@ and a quit command.
 
 EulerForm will ask for the form of the number. Select one of these items:
 
-1. **Rectangular**. Type the real part `a`. Type the imaginary part `b`.
+1. **Rectangular**. Type the number on one line, for example `3+4i`,
+   `3 - 4i`, `-2i`, `i`, `5`, or `1/2+3/4i`.
 2. **Polar**. Type the modulus `r`. Type the argument `θ`.
 3. **Exponential**. The program uses the same prompts as polar.
+4. **Previous answer**. Use the last result again. This item shows after
+   the program has shown a result, so you can chain calculations.
 
 Type `q` at a prompt to go back to the main menu. Type `q` in the main
 menu to quit the program.
@@ -139,7 +142,9 @@ The angle mode is `RAD` or `DEG`. The mode determines how you type the angle.
 
 In `RAD` mode:
 
-- Type a fraction of π. For example, type `1/4`. The program reads this as `π/4`.
+- Type a multiple of π with `pi` or `π`. For example, type `pi/4`,
+  `3pi/4`, `-pi/3`, or `2pi`.
+- Type a fraction. For example, type `1/4`. The program reads this as `π/4`.
 - Type a decimal value. The program reads this value as radians.
 
 In `DEG` mode:

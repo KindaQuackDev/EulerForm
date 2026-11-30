@@ -267,5 +267,109 @@ class TestCasBridge(Base):
         self.assertEqual(self.written, [])
 
 
+class TestParseRect(Base):
+    def check(self, text, re, im):
+        z = cc.parse_rect(text)
+        self.assertAlmostEqual(z.re, re, msg=text)
+        self.assertAlmostEqual(z.im, im, msg=text)
+
+    def test_accepted_forms(self):
+        self.check("3+4i", 3, 4)
+        self.check("3 - 4i", 3, -4)
+        self.check("-3-4i", -3, -4)
+        self.check("-2i", 0, -2)
+        self.check("i", 0, 1)
+        self.check("-i", 0, -1)
+        self.check("2-i", 2, -1)
+        self.check("5", 5, 0)
+        self.check("-2.5", -2.5, 0)
+        self.check("1/2+3/4i", 0.5, 0.75)
+        self.check("3+4*i", 3, 4)
+        self.check("3+4j", 3, 4)
+        self.check("(1+i)", 1, 1)
+        self.check("1e-3+2e2i", 0.001, 200)
+        self.check("2+1e-3i", 2, 0.001)
+
+    def test_rejected_forms(self):
+        for bad in ("", "abc", "3+4", "3i+4", "1/0", "1/2/3", "3++4i"):
+            with self.assertRaises(ValueError, msg=bad):
+                cc.parse_rect(bad)
+
+
+class TestParseAngle(Base):
+    def check(self, text, multiple_of_pi, spec):
+        th, thx = cc.parse_angle(text)
+        self.assertAlmostEqual(th, multiple_of_pi * math.pi, msg=text)
+        self.assertEqual(thx, spec, msg=text)
+
+    def test_pi_fractions(self):
+        self.check("1/4", 0.25, PI + "*1/4")
+        self.check("pi/4", 0.25, PI + "*1/4")
+        self.check(PI + "/4", 0.25, PI + "*1/4")
+        self.check("-pi/3", -1 / 3.0, PI + "*-1/3")
+        self.check("3pi/4", 0.75, PI + "*3/4")
+        self.check("3*pi/4", 0.75, PI + "*3/4")
+        self.check("2pi", 2, PI + "*2/1")
+        self.check("pi", 1, PI + "*1/1")
+        self.check("-pi", -1, PI + "*-1/1")
+        self.check("PI / 2", 0.5, PI + "*1/2")
+
+    def test_decimal_radians(self):
+        th, thx = cc.parse_angle("0.5")
+        self.assertAlmostEqual(th, 0.5)
+        self.assertIsNone(thx)
+
+    def test_rejected(self):
+        for bad in ("", "pi/0", "1/0", "pi4", "pipi", "x", "1/2/3"):
+            with self.assertRaises(ValueError, msg=bad):
+                cc.parse_angle(bad)
+
+
+class TestInput(Base):
+    """Drive input_cplx with scripted answers."""
+
+    def feed(self, *answers):
+        queue = list(answers)
+        cc.input = lambda prompt="": queue.pop(0)
+        self.addCleanup(lambda: delattr(cc, "input"))
+        cc.print = lambda *a, **k: None
+        self.addCleanup(lambda: delattr(cc, "print"))
+
+    def test_rectangular_one_line(self):
+        self.feed("1", "3-4i")
+        z = cc.input_cplx("z:")
+        self.rect(z, "3 - 4i")
+
+    def test_invalid_rect_reprompts(self):
+        self.feed("1", "nonsense", "2+i")
+        self.rect(cc.input_cplx("z:"), "2 + i")
+
+    def test_polar_with_pi_text(self):
+        self.feed("2", "2", "pi/3")
+        self.rect(cc.input_cplx("z:"), "1 + (" + SQ + "3)i")
+
+    def test_previous_answer(self):
+        cc.ANS = cc.Cplx(1, 2)
+        self.feed("4")
+        self.assertIs(cc.input_cplx("z:"), cc.ANS)
+
+    def test_no_previous_answer_option_before_a_result(self):
+        cc.ANS = None
+        self.feed("4", "1", "5")
+        self.rect(cc.input_cplx("z:"), "5")
+
+    def test_show_stores_answer(self):
+        cc.ANS = None
+        self.feed()
+        z = cc.Cplx(3, 4)
+        cc.show(z)
+        self.assertIs(cc.ANS, z)
+
+    def test_q_returns_to_menu(self):
+        self.feed("1", "q")
+        with self.assertRaises(cc.Return):
+            cc.input_cplx("z:")
+
+
 if __name__ == "__main__":
     unittest.main()
