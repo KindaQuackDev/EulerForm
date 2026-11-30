@@ -47,9 +47,22 @@ try:
 except ImportError:
     HAS_TI = False
 
-# Display symbols. Auto-switch: ASCII on calculator, Unicode on desktop.
-if HAS_TI:
-    # Calculator: ASCII-safe characters
+def _unicode_ok():
+    """True when the console can print the Unicode display symbols.
+    A Windows console redirected to a file or pipe often cannot."""
+    try:
+        import sys
+        enc = getattr(sys.stdout, "encoding", None) or "ascii"
+        "\u221A\u03C0\u00B7".encode(enc)
+        return True
+    except Exception:
+        return False
+
+
+# Display symbols. Auto-switch: ASCII on the calculator (or a console
+# that cannot show Unicode), Unicode on a normal desktop console.
+if HAS_TI or not _unicode_ok():
+    # ASCII-safe characters
     SQRT = "sqrt"
     SYMPI = "pi"
     DOT = "*"
@@ -64,7 +77,7 @@ else:
 # Token for pi inside CAS expressions. This is CAS syntax, not display,
 # so it stays the real pi character even when SYMPI is ASCII "pi"
 # (to the TI-Nspire CAS, "pi" is just an undefined variable name).
-CAS_PI = "π"
+CAS_PI = "\u03C0"
 
 ANGLE_MODE = "RAD"   # "RAD" = radians (fractions of pi), "DEG" = degrees
 EXACT_MODE = HAS_TI  # CAS-exact display: on by default only on the device
@@ -99,7 +112,7 @@ def _try_cas(expr):
         if bad in low:
             return None
     # Use the same symbols as the rest of the display.
-    return s.replace("√", SQRT).replace("π", SYMPI)
+    return s.replace("\u221A", SQRT).replace("\u03C0", SYMPI)
 
 
 def _is_plain_number(s):
@@ -635,8 +648,7 @@ def main():
     print("angle mode: " + ANGLE_MODE
           + "   exact(CAS): " + ("ON" if EXACT_MODE else "OFF"))
     print("type q at any prompt to quit (main menu: exit program; submenus: return)")
-    running = True
-    while running:
+    while True:
         print("")
         print("MAIN MENU")
         print("  1 convert forms (Euler)")
@@ -666,11 +678,13 @@ def main():
             else:
                 menu_toggle_exact()
         except Return:
+            # q inside a submenu: back to the main menu
             continue
-        except Quit:
-            running = False
         except Exception as e:
+            # Pause so the message does not scroll off the calculator
+            # screen when the menu is printed again.
             print("error: " + str(e))
+            input("Press Enter to continue...")
     print("done")
 
 
